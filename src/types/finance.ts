@@ -88,6 +88,21 @@ export interface NewSavingsGoalInput {
   priority: GoalPriority;
 }
 
+export interface SavingsWallet {
+  id: string;
+  name: string;
+  description: string;
+  savedAmountPaise: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface NewSavingsWalletInput {
+  name: string;
+  description?: string;
+  savedAmountPaise?: number;
+}
+
 export interface BackupPayload {
   schemaVersion: 1;
   exportedAt: string;
@@ -98,4 +113,5 @@ export interface BackupPayload {
   recurringBills: RecurringBill[];
   transactions: Transaction[];
   savingsGoals?: SavingsGoal[];
+  savingsWallets?: SavingsWallet[];
 }

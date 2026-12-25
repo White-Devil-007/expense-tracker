@@ -6,12 +6,14 @@ import type {
   CategoryIconName,
   GoalPriority,
   NewSavingsGoalInput,
+  NewSavingsWalletInput,
   NewTransactionInput,
   PaymentBreakdownItem,
   PaymentMode,
   Preset,
   RecurringBill,
   SavingsGoal,
+  SavingsWallet,
   Transaction,
 } from '@/src/types/finance';
 
@@ -60,6 +62,15 @@ interface SavingsGoalRow {
   saved_amount_paise: number;
   priority: string;
   created_at: number;
+}
+
+interface SavingsWalletRow {
+  id: string;
+  name: string;
+  description: string;
+  saved_amount_paise: number;
+  created_at: number;
+  updated_at: number;
 }
 
 function mapTransaction(row: TransactionRow): Transaction {
@@ -329,6 +340,100 @@ export async function removeSavingsGoalRecord(id: string): Promise<void> {
   await db.runAsync('DELETE FROM savings_goals WHERE id = ?', [id]);
 }
 
+function mapSavingsWallet(row: SavingsWalletRow): SavingsWallet {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    savedAmountPaise: row.saved_amount_paise,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function fetchSavingsWallets(): Promise<SavingsWallet[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<SavingsWalletRow>(
+    `SELECT id, name, description, saved_amount_paise, created_at, updated_at
+     FROM savings_wallets
+     ORDER BY updated_at DESC, created_at DESC`
+  );
+  return rows.map(mapSavingsWallet);
+}
+
+export async function createSavingsWallet(
+  input: NewSavingsWalletInput
+): Promise<SavingsWallet> {
+  const db = await getDb();
+  const id = createId('wallet');
+  const now = Date.now();
+  const name = input.name.trim();
+  const description = (input.description ?? '').trim();
+  const savedAmountPaise = Math.max(0, Math.round(input.savedAmountPaise ?? 0));
+
+  await db.runAsync(
+    `INSERT INTO savings_wallets (id, name, description, saved_amount_paise, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, name, description, savedAmountPaise, now, now]
+  );
+
+  return {
+    id,
+    name,
+    description,
+    savedAmountPaise,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function updateSavingsWalletRecord(
+  id: string,
+  patch: Partial<NewSavingsWalletInput>
+): Promise<void> {
+  const db = await getDb();
+  const existing = await db.getFirstAsync<SavingsWalletRow>(
+    `SELECT id, name, description, saved_amount_paise, created_at, updated_at
+     FROM savings_wallets WHERE id = ?`,
+    [id]
+  );
+  if (!existing) return;
+
+  await db.runAsync(
+    `UPDATE savings_wallets
+     SET name = ?, description = ?, saved_amount_paise = ?, updated_at = ?
+     WHERE id = ?`,
+    [
+      patch.name !== undefined ? patch.name.trim() : existing.name,
+      patch.description !== undefined ? patch.description.trim() : existing.description,
+      patch.savedAmountPaise !== undefined
+        ? Math.max(0, Math.round(patch.savedAmountPaise))
+        : existing.saved_amount_paise,
+      Date.now(),
+      id,
+    ]
+  );
+}
+
+export async function adjustSavingsWalletBalanceRecord(
+  id: string,
+  deltaPaise: number
+): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE savings_wallets
+     SET saved_amount_paise = MAX(0, saved_amount_paise + ?),
+         updated_at = ?
+     WHERE id = ?`,
+    [Math.round(deltaPaise), Date.now(), id]
+  );
+}
+
+export async function removeSavingsWalletRecord(id: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM savings_wallets WHERE id = ?', [id]);
+}
+
 export async function insertTransaction(input: NewTransactionInput): Promise<Transaction> {
   const db = await getDb();
   const id = createId('txn');
@@ -512,6 +617,7 @@ export async function exportFullBackupPayload(): Promise<BackupPayload> {
     recurringBills,
     transactions,
     savingsGoals,
+    savingsWallets,
   ] = await Promise.all([
     fetchMonthlyBudgetPaise(),
     fetchWeeklyBudgetPaise(),
@@ -520,6 +626,7 @@ export async function exportFullBackupPayload(): Promise<BackupPayload> {
     fetchRecurringBills(),
     fetchAllTransactions(),
     fetchSavingsGoals(),
+    fetchSavingsWallets(),
   ]);
 
   return {
@@ -532,6 +639,7 @@ export async function exportFullBackupPayload(): Promise<BackupPayload> {
     recurringBills,
     transactions,
     savingsGoals,
+    savingsWallets,
   };
 }
 
@@ -542,6 +650,7 @@ export async function restoreFromBackupPayload(payload: BackupPayload): Promise<
     await txn.runAsync('DELETE FROM presets');
     await txn.runAsync('DELETE FROM recurring_bills');
     await txn.runAsync('DELETE FROM savings_goals');
+    await txn.runAsync('DELETE FROM savings_wallets');
 
     if (payload.categories.length > 0) {
       await txn.runAsync('DELETE FROM categories');
@@ -613,6 +722,21 @@ export async function restoreFromBackupPayload(payload: BackupPayload): Promise<
           goal.savedAmountPaise,
           goal.priority,
           goal.createdAt,
+        ]
+      );
+    }
+
+    for (const wallet of payload.savingsWallets ?? []) {
+      await txn.runAsync(
+        `INSERT INTO savings_wallets (id, name, description, saved_amount_paise, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          wallet.id,
+          wallet.name,
+          wallet.description,
+          wallet.savedAmountPaise,
+          wallet.createdAt,
+          wallet.updatedAt,
         ]
       );
     }

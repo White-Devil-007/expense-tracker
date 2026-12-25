@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import {
   addSavingsToGoalRecord,
+  adjustSavingsWalletBalanceRecord,
   createPreset,
   createRecurringBill,
   createSavingsGoal,
+  createSavingsWallet,
   deleteTransactionRecord,
   fetchCategories,
   fetchMonthlyBudgetPaise,
@@ -11,6 +13,7 @@ import {
   fetchPresets,
   fetchRecurringBills,
   fetchSavingsGoals,
+  fetchSavingsWallets,
   fetchTransactionsInRange,
   fetchWeeklyBudgetPaise,
   insertTransaction,
@@ -18,9 +21,11 @@ import {
   removePreset,
   removeRecurringBill,
   removeSavingsGoalRecord,
+  removeSavingsWalletRecord,
   saveMonthlyBudgetPaise,
   saveWeeklyBudgetPaise,
   updateSavingsGoalRecord,
+  updateSavingsWalletRecord,
   updateTransactionRecord,
 } from '@/src/db/repositories';
 import {
@@ -33,11 +38,13 @@ import type {
   Category,
   CategoryBreakdownItem,
   NewSavingsGoalInput,
+  NewSavingsWalletInput,
   NewTransactionInput,
   PaymentBreakdownItem,
   Preset,
   RecurringBill,
   SavingsGoal,
+  SavingsWallet,
   Transaction,
 } from '@/src/types/finance';
 
@@ -51,6 +58,7 @@ interface FinanceState {
   presets: Preset[];
   recurringBills: RecurringBill[];
   savingsGoals: SavingsGoal[];
+  savingsWallets: SavingsWallet[];
   todayPersonalPaise: number;
   weekPersonalPaise: number;
   monthPersonalPaise: number;
@@ -77,6 +85,10 @@ interface FinanceState {
   editSavingsGoal: (id: string, patch: Partial<NewSavingsGoalInput>) => Promise<void>;
   instaSaveToGoal: (id: string, deltaPaise: number) => Promise<void>;
   deleteSavingsGoal: (id: string) => Promise<void>;
+  addSavingsWallet: (input: NewSavingsWalletInput) => Promise<SavingsWallet>;
+  editSavingsWallet: (id: string, patch: Partial<NewSavingsWalletInput>) => Promise<void>;
+  adjustSavingsWalletBalance: (id: string, deltaPaise: number) => Promise<void>;
+  deleteSavingsWallet: (id: string) => Promise<void>;
 }
 
 export const useFinanceStore = create<FinanceState>((set, get) => ({
@@ -89,6 +101,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   presets: [],
   recurringBills: [],
   savingsGoals: [],
+  savingsWallets: [],
   todayPersonalPaise: 0,
   weekPersonalPaise: 0,
   monthPersonalPaise: 0,
@@ -107,6 +120,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         monthlyBudgetPaise,
         weeklyBudgetPaise,
         savingsGoals,
+        savingsWallets,
       ] = await Promise.all([
         fetchCategories(),
         fetchPresets(),
@@ -114,6 +128,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         fetchMonthlyBudgetPaise(),
         fetchWeeklyBudgetPaise(),
         fetchSavingsGoals(),
+        fetchSavingsWallets(),
       ]);
 
       set({
@@ -123,6 +138,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         monthlyBudgetPaise,
         weeklyBudgetPaise,
         savingsGoals,
+        savingsWallets,
       });
 
       await get().refreshPeriodData(get().selectedYearMonth);
@@ -270,6 +286,32 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     await removeSavingsGoalRecord(id);
     set((state) => ({
       savingsGoals: state.savingsGoals.filter((g) => g.id !== id),
+    }));
+  },
+
+  addSavingsWallet: async (input: NewSavingsWalletInput) => {
+    const created = await createSavingsWallet(input);
+    const wallets = await fetchSavingsWallets();
+    set({ savingsWallets: wallets });
+    return created;
+  },
+
+  editSavingsWallet: async (id: string, patch: Partial<NewSavingsWalletInput>) => {
+    await updateSavingsWalletRecord(id, patch);
+    const wallets = await fetchSavingsWallets();
+    set({ savingsWallets: wallets });
+  },
+
+  adjustSavingsWalletBalance: async (id: string, deltaPaise: number) => {
+    await adjustSavingsWalletBalanceRecord(id, deltaPaise);
+    const wallets = await fetchSavingsWallets();
+    set({ savingsWallets: wallets });
+  },
+
+  deleteSavingsWallet: async (id: string) => {
+    await removeSavingsWalletRecord(id);
+    set((state) => ({
+      savingsWallets: state.savingsWallets.filter((w) => w.id !== id),
     }));
   },
 }));

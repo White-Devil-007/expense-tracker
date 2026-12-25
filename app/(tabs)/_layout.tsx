@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { BarChart3, SlidersHorizontal, Wallet } from 'lucide-react-native';
+import { BarChart3, Landmark, SlidersHorizontal, Wallet } from 'lucide-react-native';
 import React from 'react';
 import { colors } from '@/src/theme/tokens';
 
@@ -38,6 +38,16 @@ export default function TabLayout() {
           headerTitle: 'Personal Ledger',
           tabBarIcon: ({ color, size }) => (
             <Wallet size={size - 2} color={color} strokeWidth={2} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="savings"
+        options={{
+          title: 'Savings',
+          headerTitle: 'Wallet Savings',
+          tabBarIcon: ({ color, size }) => (
+            <Landmark size={size - 2} color={color} strokeWidth={2} />
           ),
         }}
       />

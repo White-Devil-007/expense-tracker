@@ -67,6 +67,15 @@ async function initializeSchema(db: SQLiteDatabase): Promise<void> {
       priority TEXT NOT NULL DEFAULT 'medium',
       created_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS savings_wallets (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      saved_amount_paise INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
   `);
 
   await seedDefaultsIfNeeded(db);
